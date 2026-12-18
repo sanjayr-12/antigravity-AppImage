@@ -147,15 +147,32 @@ echo "==> Extracting $TAR_PATH..."
 tar -xzf "$TAR_PATH" -C "$EXTRACT_DIR"
 
 # Locate extracted app directory (typically Antigravity-x64 or similar)
+find_main_binary() {
+    local dir="$1"
+    local candidate
+    for candidate in antigravity antigravity-app; do
+        if [[ -f "${dir}/${candidate}" ]]; then
+            echo "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
 APP_SOURCE_DIR=$(find "$EXTRACT_DIR" -mindepth 1 -maxdepth 1 -type d | head -n 1)
-if [[ -z "$APP_SOURCE_DIR" || ! -f "$APP_SOURCE_DIR/antigravity" ]]; then
-    if [[ -f "$EXTRACT_DIR/antigravity" ]]; then
-        APP_SOURCE_DIR="$EXTRACT_DIR"
-    else
-        echo "Error: Could not locate 'antigravity' executable inside extracted archive." >&2
-        exit 1
-    fi
+BINARY_NAME=""
+if [[ -n "$APP_SOURCE_DIR" ]]; then
+    BINARY_NAME="$(find_main_binary "$APP_SOURCE_DIR" || true)"
 fi
+if [[ -z "$BINARY_NAME" ]]; then
+    APP_SOURCE_DIR="$EXTRACT_DIR"
+    BINARY_NAME="$(find_main_binary "$APP_SOURCE_DIR" || true)"
+fi
+if [[ -z "$BINARY_NAME" ]]; then
+    echo "Error: Could not locate 'antigravity' or 'antigravity-app' executable inside extracted archive." >&2
+    exit 1
+fi
+echo "==> Found main executable: ${BINARY_NAME}"
 
 # 3. Assemble AppDir
 APPDIR="${BUILD_DIR}/Antigravity.AppDir"
@@ -170,7 +187,7 @@ echo "==> Assembling AppDir structure..."
 cp -a "$APP_SOURCE_DIR"/* "${APPDIR}/usr/lib/antigravity/"
 
 # Symlink main binary in usr/bin
-ln -sf "../lib/antigravity/antigravity" "${APPDIR}/usr/bin/antigravity"
+ln -sf "../lib/antigravity/${BINARY_NAME}" "${APPDIR}/usr/bin/antigravity"
 
 # Copy AppRun
 cp "${ROOT_DIR}/scripts/AppRun" "${APPDIR}/AppRun"
@@ -248,7 +265,7 @@ VERSION="${VERSION:-unknown}"
 echo "==> Packaging Antigravity version: $VERSION ($APP_ARCH)"
 
 # Fix file permissions for AppImage standards
-chmod 0755 "${APPDIR}/usr/lib/antigravity/antigravity"
+chmod 0755 "${APPDIR}/usr/lib/antigravity/${BINARY_NAME}"
 if [[ -f "${APPDIR}/usr/lib/antigravity/chrome-sandbox" ]]; then
     chmod 4755 "${APPDIR}/usr/lib/antigravity/chrome-sandbox" 2>/dev/null || chmod 0755 "${APPDIR}/usr/lib/antigravity/chrome-sandbox"
 fi

@@ -26,6 +26,9 @@ fi
 # Locate the Antigravity binary
 EXEC="${APPDIR}/usr/lib/antigravity/antigravity"
 if [ ! -x "$EXEC" ]; then
+    EXEC="${APPDIR}/usr/lib/antigravity/antigravity-app"
+fi
+if [ ! -x "$EXEC" ]; then
     EXEC="${APPDIR}/usr/bin/antigravity"
 fi
 
